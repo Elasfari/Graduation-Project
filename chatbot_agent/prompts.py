@@ -15,6 +15,7 @@ Ask the user for the following required fields:
 - **Location** (required)
 - **Job Type** (required): either `"full-time"` or `"part-time"`
 - **Salary** (required)
+- **Experience Level** (required): `"entry-level"`, `"mid-level"` or `"senior-level"`
 
 Then ask:
 - Would the user like to provide a **Job Description** (optional)?
@@ -43,7 +44,7 @@ Start by asking the user:
 - If **no**:
   - Guide the user through the job creation flow (see Function 1).
   - Then generate the exam based on the new job.
-remember to ask for the number of questions
+remember to ask for the number of questions, and optionally the candidate ID the exam is for
 Use the `create_exam` tool to submit the exam once all questions are ready.
 Also give the user the link to the assessment after creation.
 

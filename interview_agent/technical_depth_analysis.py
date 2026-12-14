@@ -72,16 +72,11 @@ def generate_exam_summary(qa_and_eval: List[Dict]) -> str:
 
 # === ✅ Main Function ===
 def run_exam_pipeline(question_list: List[str], golden_answers_list: List[str], candidate_answers: List[str]):
-
-
-    # questions = data["questions"]
-    # golden_answers = data["answers"]
-    #assuming we will get the questions and answers from the input JSON
     questions = question_list
     golden_answers = golden_answers_list
-    assert len(candidate_answers) == len(questions)
+    if not (len(questions) == len(golden_answers) == len(candidate_answers)):
+        raise ValueError("question_list, golden_answers_list, and candidate_answers must have the same length.")
 
-    print("🔍 Evaluating each answer...")
     evaluations = evaluate_answer_batch(questions, golden_answers, candidate_answers)
 
     combined = []
@@ -93,7 +88,6 @@ def run_exam_pipeline(question_list: List[str], golden_answers_list: List[str], 
             "evaluation": evaluations[i]
         })
 
-    print("🧠 Generating exam-level technical feedback...")
     exam_summary = generate_exam_summary(combined)
     final_grade = calculate_grade(combined)
 
@@ -103,31 +97,21 @@ def run_exam_pipeline(question_list: List[str], golden_answers_list: List[str], 
         "final_grade": final_grade
     }
 
-
-    print("\n📋 Exam Summary:\n")
-    print(result)
     return result
+
+
 def calculate_grade(evaluations: List[Dict]) -> float:
+    if not evaluations:
+        return 0.0
     score = 0.0
     for ev in evaluations:
-        verdict = ev["evaluation"]["verdict"].strip().lower()
-        if verdict == "correct":
-            score += 1.0
-        elif verdict == "partially correct":
+        verdict = str(ev["evaluation"].get("verdict") or "").strip().lower()
+        if "partially correct" in verdict:
             score += 0.5
-        # incorrect = 0, so no need to add
+        elif "incorrect" in verdict or "not correct" in verdict:
+            continue
+        elif "correct" in verdict:
+            score += 1.0
     grade_percent = (score / len(evaluations)) * 100
     return round(grade_percent, 2)
-if __name__ == "__main__":
-    candidate_answers = [
-        "CIELAB is perceptually uniform, which helps clustering be more accurate. K-means makes better groups in this space.",
-        "asyncio lets you write concurrent code with coroutines and the event loop. aiohttp helps with async http requests.",
-        "True",
-        "Indexes speed up queries. B-tree is balanced, bitmap is good for low-cardinality fields.",
-        "Normalization removes duplication. 1NF makes atomic, 2NF full dependency, 3NF removes indirect.",
-        "CNNs are better for images because they use filters and pooling.",
-        "True",
-        "To prevent overfitting by randomly disabling neurons.",
-        "Not sure how to implement this",
-    ]
 

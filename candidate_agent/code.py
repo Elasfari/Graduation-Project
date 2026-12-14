@@ -3,6 +3,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from candidate_agent.agent_tools import CandidateEvaluationAgent
 from candidate_agent.config import TOGETHER_API_KEY
 import logging
+import os
 from typing import Dict, Any, Optional
 
 # Set up logging
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 # Initialize ChatTogether model
 chat_model = ChatTogether(
     together_api_key=TOGETHER_API_KEY,
-    model="meta-llama/Llama-3.3-70B-Instruct-Turbo-Free"
+    model=os.getenv("TOGETHER_MODEL", "meta-llama/Llama-3.3-70B-Instruct-Turbo")
 )
 
 # Initialize evaluation agent once (not per request)
@@ -99,8 +100,13 @@ def evaluate_candidate_with_model(candidate_data: dict) -> Dict[str, Any]:
         ]
         
         # Get LLM evaluation
-        llm_result = chat_model.invoke(messages)
-        
+        # The LLM only explains the score, so an LLM outage must not lose the decision.
+        try:
+            llm_evaluation = chat_model.invoke(messages).content
+        except Exception as e:
+            logger.error(f"LLM explanation unavailable: {e}")
+            llm_evaluation = None
+
         # Return comprehensive result
         return {
             "status": "success",
@@ -108,7 +114,7 @@ def evaluate_candidate_with_model(candidate_data: dict) -> Dict[str, Any]:
             "decision": decision,
             "component_scores": component_scores,
             "weights": evaluation_result["weights"],
-            "llm_evaluation": llm_result.content,
+            "llm_evaluation": llm_evaluation,
             "evaluation_summary": {
                 "final_score": algorithmic_score,
                 "recommendation": decision,

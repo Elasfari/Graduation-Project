@@ -15,7 +15,7 @@ load_dotenv()
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 PINECONE_API_KEY = os.getenv("PINECONE_API_KEY")
-PINECONE_HOST = "https://q-and-a-ca6oioo.svc.aped-4627-b74a.pinecone.io"
+PINECONE_HOST = os.getenv("PINECONE_HOST", "https://q-and-a-ca6oioo.svc.aped-4627-b74a.pinecone.io")
 
 # === 🌐 Pinecone Setup ===
 pc = Pinecone(api_key=PINECONE_API_KEY)
@@ -91,12 +91,6 @@ def agent_generate_questions(job_description: str, total_questions: int = 10) ->
     domains = metadata_and_queries.get("domains", [])
     queries = metadata_and_queries.get("queries", [])
 
-    print("\n🧠 Inferred Filters:")
-    print("Types:", question_types)
-    print("Difficulties:", difficulties)
-    print("Domains:", domains)
-    print("Queries:", queries)
-
     filters = {}
     if question_types: filters["type"] = {"$in": question_types}
     if difficulties: filters["difficulty"] = {"$in": difficulties}
@@ -108,7 +102,8 @@ def agent_generate_questions(job_description: str, total_questions: int = 10) ->
     for query in queries:
         qas = search_questions.invoke({
             "query_text": query,
-            "top_k": 3,
+            # Let one query fill the whole exam: 6 queries x 3 hits capped exams at 18 questions.
+            "top_k": total_questions,
             "filters": filters
         })
         for qa in qas:
@@ -123,68 +118,12 @@ def agent_generate_questions(job_description: str, total_questions: int = 10) ->
     return results
 
 
-def generate_questions(Job_Description: str, total_questions: int):
-    jd = """
-    Job Summary:
-
-The Data Scientist within the Data, Analytics & AI Center of Excellence (CoE) is responsible for leveraging advanced analytical techniques, machine learning models, and statistical tools to derive actionable insights from complex datasets. This role supports the company's strategic objectives by driving data-driven decision-making and enabling predictive capabilities across various business functions including Manufacturing.
- Responsibilities:
-
-Develop and implement machine learning models to address specific business challenges.
-Collaborate with cross-functional teams to identify opportunities for data-driven solutions.
-Analyze large and complex datasets to uncover trends, patterns, and actionable insights.
-Design and execute experiments to validate hypotheses and optimize processes.
-Build predictive and prescriptive models to forecast outcomes and recommend actions.
-Create and maintain data pipelines for extracting, transforming, and loading data efficiently.
-Automate repetitive tasks and processes using AI and machine learning.
-Prepare visualizations and dashboards to effectively communicate analytical results.
-Ensure all models and analyses comply with organizational data governance standards.
-Contribute to the continuous improvement of analytics frameworks and methodologies.
-Stay updated with the latest trends and tools in data science and machine learning.
-Mentor junior team members and provide technical guidance when needed.
-Collaborate with data engineers to ensure the integrity and quality of data pipelines.
-Develop documentation for models, processes, and methodologies to support knowledge sharing.
-Support stakeholders in understanding and applying analytical insights to their operations.
-
-
-Requirements:
-Bachelor's or Master's degree in Data Science, Computer Science, Statistics, Mathematics, or a related field.
-5-7 years of experience in data science, analytics, or machine learning roles.
-Proven experience in building, validating, and deploying machine learning models.
-Experience working in a cross-functional team environment.
-Excellent written and verbal English language proficiency.
-
-
-Skills:
-
-Proficiency in programming languages such as Python, R, or Scala.
-Expertise in machine learning frameworks like TensorFlow, PyTorch, or scikit-learn.
-Advanced skills in data manipulation using SQL and big data technologies.
-Strong knowledge of data visualization tools (e.g., Tableau, Power BI, or Matplotlib).
-Experience with cloud platforms: Azure for data science is a plus.
-Solid understanding of statistics, probability, and experimental design.
-Familiarity with natural language processing (NLP) and computer vision techniques.
-Strong problem-solving and critical-thinking skills.
-    """
-
-    questions = agent_generate_questions(Job_Description, total_questions)
-
-    for i, q in enumerate(questions, 1):
-        print(f"\nQ{i}: {q['text']}")
-        print(f"A: {q['answer']}")
-        print(f"Type: {q['type']} | Difficulty: {q['difficulty']} | Domain: {q['domain']}")
-        print("-" * 50)
-
-    # Extract questions and answers into JSON format
-    # Extract questions and answers into JSON format
-    qa_json = {
-        "questions": [q['text'] for q in questions],
-        "answers": [q['answer'] for q in questions],
-        "types": [q['type'] for q in questions],
-        "difficulties": [q['difficulty'] for q in questions],
-        "domains": [q['domain'] for q in questions]
+def generate_questions(job_description: str, total_questions: int) -> dict:
+    questions = agent_generate_questions(job_description, total_questions)
+    return {
+        "questions": [q["text"] for q in questions],
+        "answers": [q.get("answer", "") for q in questions],
+        "types": [q.get("type", "") for q in questions],
+        "difficulties": [q.get("difficulty", "") for q in questions],
+        "domains": [q.get("domain", "") for q in questions],
     }
-    
-    # Save to file
-    return qa_json
-

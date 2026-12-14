@@ -256,9 +256,11 @@ def create_fallback_analysis(interview_text: str) -> InterviewAnalysisResult:
         problem_solving_approach="Unable to determine",
         red_flags=["Technical analysis error - recommend manual review"],
         key_strengths=["Unable to determine"],
-        hiring_recommendation="No Hire",
-        confidence_in_recommendation=0.1,
+        # Never invent a verdict when the analysis failed: say so and leave it to a human.
+        hiring_recommendation="Not assessed (automatic analysis failed) - manual review required",
+        confidence_in_recommendation=0.0,
         development_recommendations=["Recommend manual interview review"],
+        follow_up_questions=[],
         personality_traits={
             "openness": 0.5,
             "conscientiousness": 0.5,

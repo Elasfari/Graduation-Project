@@ -1,31 +1,5 @@
 import cv2
 import os
-from datetime import datetime
-
-
-def clear_directory(directory):
-    """
-    Deletes all image files (jpg, png, jpeg) in the specified directory.
-    
-    Args:
-        directory (str): Path to the directory to be cleared
-    """
-    if not os.path.exists(directory):
-        print(f"Directory {directory} does not exist. Creating it...")
-        os.makedirs(directory)
-        return
-    
-    file_count = 0
-    for filename in os.listdir(directory):
-        if filename.lower().endswith(('.jpg', '.jpeg', '.png')):
-            file_path = os.path.join(directory, filename)
-            try:
-                os.remove(file_path)
-                file_count += 1
-            except Exception as e:
-                print(f"Error deleting {file_path}: {e}")
-    
-    print(f"Cleared {file_count} image files from {directory}")
 
 
 def extract_frames(video_path, output_dir, interval=2):
@@ -48,18 +22,13 @@ def extract_frames(video_path, output_dir, interval=2):
         return
     
     fps = video.get(cv2.CAP_PROP_FPS)
-    total_frames = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
-    duration = total_frames / fps
-    
-    print(f"Video FPS: {fps}")
-    print(f"Total frames: {total_frames}")
-    print(f"Video duration: {duration:.2f} seconds")
-    
-    frame_interval = int(fps * interval)
+    # Browser-recorded webm often reports fps as 0 or 1000; fall back to 30.
+    if not 0 < fps <= 240:
+        fps = 30.0
+    frame_interval = max(1, int(fps * interval))
     
     count = 0
     frame_count = 0
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     
     while True:
         success, frame = video.read()
@@ -81,28 +50,3 @@ def extract_frames(video_path, output_dir, interval=2):
     
     video.release()
     print(f"Extracted {frame_count} frames from the video")
-
-
-if __name__ == "__main__":
-    # Hardcoded parameters
-    video_path = r"C:\Users\PC\Desktop\grad\WIN_20250502_18_19_02_Pro.mp4"
-    candidate_name = "amr"  
-    interval = 2  
-    clear_old_frames = True  
-    
-    base_output_dir = os.path.join("content")
-    candidate_dir = os.path.join(base_output_dir, candidate_name)
-    
-    if not os.path.exists(base_output_dir):
-        os.makedirs(base_output_dir)
-        print(f"Created base output directory: {base_output_dir}")
-    
-    print(f"Processing video: {video_path}")
-    print(f"Candidate name: {candidate_name}")
-    print(f"Saving frames to: {candidate_dir}")
-    print(f"Frame interval: {interval} seconds")
-    
-    if clear_old_frames:
-        clear_directory(candidate_dir)
-    
-    extract_frames(video_path, candidate_dir, interval)

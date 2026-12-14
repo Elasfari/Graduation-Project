@@ -15,6 +15,7 @@ langchain-core==0.3.66
 langchain-openai==0.3.16
 langchain-together==0.3.0
 langgraph==0.4.1
+langgraph-prebuilt<0.2  # 0.5+ needs a newer langgraph
 pinecone==7.3.0
 pymupdf==1.26.1
 
@@ -25,12 +26,12 @@ torchvision==0.17.2
 opencv-python==4.11.0.86
 ultralytics==8.3.82
 mediapipe==0.10.21
+protobuf>=4.25.3,<5  # mediapipe breaks on protobuf 5+
 
 python-dotenv
 deepface
-mistralai
+mistralai<2  # 2.x moved the Mistral class
 langchain-community
 elevenlabs
-fpdf2
-reportlab
 requests
+pytest

@@ -1,12 +1,12 @@
+import base64
 import os
 import json
 import glob
-import time
 from mistralai import Mistral
+from dotenv import load_dotenv
 
 # === Configuration ===
 MODEL_NAME = "pixtral-12b-2409"
-from dotenv import load_dotenv
 load_dotenv()
 API_KEY = os.getenv("MISTRAL_API_KEY")
 
@@ -49,20 +49,25 @@ Snapshot Summary:
 Based on the above data, write a professional and concise evaluation of the candidate's emotional performance and behavioral indicators.
 """
 
+    user_content = [{"type": "text", "text": user_prompt}]
+    for image_path in image_paths:
+        with open(image_path, "rb") as img_file:
+            encoded = base64.b64encode(img_file.read()).decode("utf-8")
+        user_content.append({
+            "type": "image_url",
+            "image_url": f"data:image/jpeg;base64,{encoded}",
+        })
+
     return [
         {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt}
+        {"role": "user", "content": user_content}
     ]
 
 def analyze_with_pixtral_model(output_dir: str):
-    # Paths
-    time.sleep(2)
     report_path = os.path.join(output_dir, "confidence_stress_analysis.json")
     frames_dir = os.path.join(output_dir, "frames")
-    time.sleep(2)
-    if not os.path.exists(report_path) or not os.path.exists(frames_dir):
-        print("❌ Required files not found.")
-        return
+    if not os.path.exists(report_path):
+        raise FileNotFoundError(f"Report file not found: {report_path}")
 
     # Load data
     metadata = load_confidence_stress_report(report_path)
@@ -74,14 +79,4 @@ def analyze_with_pixtral_model(output_dir: str):
     response = client.chat.complete(model=MODEL_NAME, messages=messages)
 
     summary_text = response.choices[0].message.content.strip()
-
-    # Save output
-    output_path = os.path.join(output_dir, "pixtral_summary.txt")
     return summary_text
-    with open(output_path, "w") as f:
-        f.write(summary_text)
-
-    print(f"✅ Pixtral summary generated and saved to: {output_path}")
-
-if __name__ == "__main__":
-    analyze_with_pixtral_model("output")

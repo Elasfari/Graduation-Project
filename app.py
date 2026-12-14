@@ -1,29 +1,33 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from cv_agent.app import router as router1
-from question_and_answer_agent.app import router as router2
-from interview_agent.app import router as router3
-from Test_Cheating_Detection.app import router as router4
-from candidate_agent.app import router as router5
 
-app = FastAPI()
+from cv_agent.app import router as cv_router
+from question_and_answer_agent.app import router as exam_router
+from interview_agent.app import router as interview_router
+from Test_Cheating_Detection.app import router as proctor_router
+from candidate_agent.app import router as candidate_router
 
-# Add CORS middleware before including routers
+app = FastAPI(title="Pantheon AI Hiring Agents")
+
+# Only the frontend may call the API from a browser; set ALLOWED_ORIGINS="https://a.com,https://b.com" in prod.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Or ["http://localhost:3000"] for Next.js
+    allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(","),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Include routers with optional prefixes
-app.include_router(router1, prefix="/cv-agent")
-app.include_router(router2, prefix="/exam-generation-agent")
-app.include_router(router3, prefix="/interview-agent")
-app.include_router(router4, prefix="/proctor-agent")
-app.include_router(router5, prefix="/candidate-agent")
+app.include_router(cv_router, prefix="/cv-agent")
+app.include_router(exam_router, prefix="/exam-generation-agent")
+app.include_router(interview_router, prefix="/interview-agent")
+app.include_router(proctor_router, prefix="/proctor-agent")
+app.include_router(candidate_router, prefix="/candidate-agent")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+    # Localhost by default: the API has no login, so don't expose it to the network by accident.
+    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")))

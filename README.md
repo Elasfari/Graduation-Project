@@ -54,8 +54,8 @@ flowchart LR
 |---|---|---|
 | **CV Agent** | Picks the best resume for a job and drafts job descriptions | Resumes are stored in a Pinecone index with built-in embeddings. A job description retrieves the top 3 by semantic similarity. GPT-4.1-mini picks one, explains why, and extracts the candidate's name and email. The Pinecone similarity score is returned as the confidence. |
 | **Exam Agent** | Builds an exam tailored to the job | A question bank (4 types × 3 difficulties × 10 domains) was generated offline with GPT-4.1-mini and indexed in Pinecone. For each request the LLM reads the job description and infers metadata filters (type, difficulty, domain) plus 6 search queries. Pinecone runs filtered semantic search, and duplicates are removed. This is retrieval-augmented generation driven by an agent. |
-| **Interview Agent** | Runs and analyses the interview | ElevenLabs reads the questions aloud and Whisper transcribes the answers. GPT-4.1-mini grades each answer against a golden answer (*Correct / Partially correct / Incorrect*, with reasoning). The video is also analysed: DeepFace measures the emotion distribution across frames, an LLM analyses sentiment in the transcript, and Pixtral-12B writes a behavioural summary. These are merged into one report. |
-| **Proctor Agent** | Flags cheating in exam videos | Samples one frame every 2 s. YOLOv8 counts people and detects phones, laptops and screens. It reports phone frames, frames with more than one person, and changes in the number of people. |
+| **Interview Agent** | Runs and analyses the interview | ElevenLabs reads the questions aloud and Whisper transcribes the answers. GPT-4.1-mini grades each answer against a golden answer (*Correct / Partially correct / Incorrect*, with reasoning). The video is also analysed: DeepFace measures the emotion distribution across frames, an LLM analyses sentiment in the transcript, and Pixtral-12B looks at the key snapshot frames and writes a behavioural summary. These are merged into one report. If Mistral is unavailable, the measured emotions are still returned. |
+| **Proctor Agent** | Flags cheating in exam videos | Samples one frame every 2 s. YOLOv8 counts people and detects phones. Frames are read in time order, and it reports phone frames, frames with more than one person, and changes in the number of people. |
 | **Candidate Agent** | Makes the final, explainable decision | A weighted formula produces the score and decision (below). Llama 3.3 70B writes a narrative assessment. |
 | **Chatbot Agent** | Recruiter assistant | A LangGraph ReAct agent with tools to create jobs, generate and save exams, and select the best candidate. It calls the other agents and Supabase on the recruiter's behalf. |
 
@@ -130,7 +130,14 @@ cp .env.example .env                # then fill in your keys
 python app.py                       # http://localhost:8000/docs
 ```
 
-**Tests:** `python -m pytest candidate_agent/test_scoring.py`
+The server listens on `127.0.0.1` and only accepts browser calls from `http://localhost:3000`. The API has no login, so keep it that way unless it sits behind auth. `HOST`, `PORT` and `ALLOWED_ORIGINS` in `.env` change this.
+
+**Tests** (no API keys or model downloads needed; they also run in GitHub Actions on every push):
+
+```bash
+python -m pytest candidate_agent cv_agent Test_Cheating_Detection interview_agent
+cd chatbot_agent && python -m pytest test_apis.py
+```
 
 ## Project structure
 
@@ -148,7 +155,8 @@ python app.py                       # http://localhost:8000/docs
 
 - Emotion recognition is noisy and can be biased across faces and cultures. Its output should support a human reviewer, never replace one.
 - The Proctor Agent checks one frame every 2 seconds and does not track gaze.
-- The Pinecone index host is hardcoded in the CV and Exam agents. Point it at your own index.
+- The API has no authentication. Run it on localhost or behind a gateway that adds auth.
+- Heavy models (YOLO, Whisper, DeepFace) run in-process, and the proctor serialises YOLO calls with a lock. One server handles a few concurrent users; scale out with more workers, not threads.
 
 ## Credits
 

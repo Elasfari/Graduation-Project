@@ -2,6 +2,7 @@ import cv2
 import os
 import json
 import math
+import threading
 from ultralytics import YOLO
 import mediapipe as mp
 
@@ -9,8 +10,15 @@ model = YOLO("yolov8l.pt")
 classNames = model.names
 mp_pose = mp.solutions.pose
 pose = mp_pose.Pose(static_image_mode=True)
+# YOLO and MediaPipe objects are shared and not thread-safe, so requests take turns.
+_model_lock = threading.Lock()
 
 def classify_image(image_path):
+    with _model_lock:
+        return _classify_image(image_path)
+
+
+def _classify_image(image_path):
     image = cv2.imread(image_path)
     image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
@@ -25,7 +33,7 @@ def classify_image(image_path):
 
         if detected_class == "person":
             people_count += 1
-        elif detected_class in ["laptop", "remote", "cell phone", "tv"]:  # YOLOv8 (COCO) class names
+        elif detected_class == "cell phone":  # a TV or laptop in view is not phone use
             communication_device_present = True
 
     direction_looking = "at-system"
@@ -42,11 +50,6 @@ def classify_image(image_path):
             nose_coords = (int(nose.x * w), int(nose.y * h))
             left_eye_coords = (int(left_eye.x * w), int(left_eye.y * h))
             right_eye_coords = (int(right_eye.x * w), int(right_eye.y * h))
-
-            # Optionally visualize the points with colored dots
-            # cv2.circle(image, nose_coords, 5, (0, 0, 255), -1)  # Red for nose
-            # cv2.circle(image, left_eye_coords, 5, (0, 255, 0), -1)  # Green for left eye
-            # cv2.circle(image, right_eye_coords, 5, (255, 0, 0), -1)  # Blue for right eye
 
             mid_eye_x = (left_eye_coords[0] + right_eye_coords[0]) / 2
             mid_eye_y = (left_eye_coords[1] + right_eye_coords[1]) / 2
@@ -93,7 +96,8 @@ def process_directory(directory_path):
     if not os.path.exists(directory_path):
         return results_list
     
-    images = os.listdir(directory_path)
+    # Sorted so people-count changes are measured in time order
+    images = sorted(os.listdir(directory_path))
     
     for img_name in images:
         if img_name.lower().endswith((".jpg", ".jpeg", ".png")):
@@ -101,16 +105,3 @@ def process_directory(directory_path):
             result = classify_image(img_path)
             results_list.append(result)
     return results_list
-
-# Example usage
-if __name__ == "__main__":
-    dir_path = "Test_Cheating_Detection\\frames\\kokita"
-    results = process_directory(dir_path)
-    
-    # Print the results as JSON strings
-    for result in results:
-        print(json.dumps(result, indent=4))
-    
-    # Or return the entire list as a single JSON string
-    # all_results_json = json.dumps(results, indent=4)
-    # print(all_results_json)
