@@ -10,6 +10,8 @@ Pantheon automates the technical hiring funnel with **AI agents**. They screen r
 
 ---
 
+> **New to the project?** Read the [complete project guide](docs/PROJECT_GUIDE.md): every technology explained, each agent step by step, the frontend, and how the thesis compares with the code.
+
 ## The problem
 
 Screening technical candidates is slow and inconsistent. Recruiters read hundreds of resumes and write a new exam for every role. Online exams are easy to cheat on, and interview feedback is subjective. Pantheon gives each step to a specialised agent and combines their outputs into one transparent score that a recruiter can audit.
