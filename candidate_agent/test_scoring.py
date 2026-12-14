@@ -41,3 +41,17 @@ def test_lower_proctoring_compliance_lowers_score():
 def test_threshold_is_inclusive():
     assert agent.make_decision(6.0) == "Shortlisted"
     assert agent.make_decision(5.99) == "Rejected"
+
+
+def test_decision_survives_llm_outage(monkeypatch):
+    from candidate_agent import code
+
+    class DownLLM:
+        def invoke(self, _):
+            raise RuntimeError("model_not_available")
+
+    monkeypatch.setattr(code, "chat_model", DownLLM())
+    result = code.evaluate_candidate_with_model(candidate())
+    assert result["status"] == "success"
+    assert result["algorithmic_score"] == 10.0
+    assert result["llm_evaluation"] is None

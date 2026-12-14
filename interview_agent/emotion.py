@@ -5,7 +5,7 @@ import json
 from tqdm import tqdm
 import os
 
-def analyze_emotional_state(video_path, frame_interval=30):
+def analyze_emotional_state(video_path, frame_interval, output_dir):
     cap = cv2.VideoCapture(video_path)
     fps = cap.get(cv2.CAP_PROP_FPS)
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -17,6 +17,7 @@ def analyze_emotional_state(video_path, frame_interval=30):
 
     # Snapshot placeholders
     fear_snapshot_taken = False
+    fear_over_50_frame = None
     peak_happy_score = -1
     peak_happy_frame = None
     peak_happy_img = None
@@ -25,7 +26,8 @@ def analyze_emotional_state(video_path, frame_interval=30):
     peak_stress_frame = None
     peak_stress_img = None
 
-    os.makedirs("interview_agent/output/frames", exist_ok=True)
+    frames_dir = os.path.join(output_dir, "frames")
+    os.makedirs(frames_dir, exist_ok=True)
 
     while cap.isOpened():
         ret, frame = cap.read()
@@ -46,8 +48,9 @@ def analyze_emotional_state(video_path, frame_interval=30):
 
                 # 1. First frame where fear > 50%
                 if not fear_snapshot_taken and emotion_scores.get("fear", 0) > 50:
-                    cv2.imwrite(f"interview_agent/output/frames/fear_over_50_frame_{frame_idx}.jpg", frame)
+                    cv2.imwrite(os.path.join(frames_dir, f"fear_over_50_frame_{frame_idx}.jpg"), frame)
                     fear_snapshot_taken = True
+                    fear_over_50_frame = frame_idx
 
                 # 2. Peak happy frame
                 if emotion_scores.get("happy", 0) > peak_happy_score:
@@ -70,10 +73,10 @@ def analyze_emotional_state(video_path, frame_interval=30):
 
     # Save peak emotion frames
     if peak_happy_img is not None:
-        cv2.imwrite(f"interview_agent/output/frames/peak_happy_frame_{peak_happy_frame}.jpg", peak_happy_img)
+        cv2.imwrite(os.path.join(frames_dir, f"peak_happy_frame_{peak_happy_frame}.jpg"), peak_happy_img)
 
     if peak_stress_img is not None:
-        cv2.imwrite(f"interview_agent/output/frames/peak_stress_frame_{peak_stress_frame}.jpg", peak_stress_img)
+        cv2.imwrite(os.path.join(frames_dir, f"peak_stress_frame_{peak_stress_frame}.jpg"), peak_stress_img)
 
     cap.release()
     pbar.close()
@@ -89,17 +92,17 @@ def analyze_emotional_state(video_path, frame_interval=30):
         "confidence_inference": infer_confidence(emotion_distribution),
         "stress_inference": infer_stress(emotion_distribution),
         "snapshots": {
-            "fear_over_50_frame": f"frame_{frame_idx}" if fear_snapshot_taken else "not_found",
+            "fear_over_50_frame": f"frame_{fear_over_50_frame}" if fear_snapshot_taken else "not_found",
             "peak_happy_frame": peak_happy_frame,
             "peak_stress_frame": peak_stress_frame
         }
     }
 
-    os.makedirs("interview_agent/output", exist_ok=True)
-    with open("interview_agent/output/confidence_stress_analysis.json", "w") as f:
+    os.makedirs(output_dir, exist_ok=True)
+    with open(os.path.join(output_dir, "confidence_stress_analysis.json"), "w") as f:
         json.dump(result, f, indent=2)
 
-    print("✅ Analysis complete. Results and frames saved to: interview_agent/output/")
+    return result
 
 def infer_confidence(emotions):
     confident_emotions = emotions.get("happy", 0) + emotions.get("neutral", 0)
@@ -122,9 +125,3 @@ def infer_stress(emotions):
         return "Relaxed"
     else:
         return "Mildly stressed"
-
-if __name__ == "__main__":
-    analyze_emotional_state(
-        r"C:\Users\Mohammed\OneDrive - Nile University\Desktop\grad\interview_agent\Emaraty.mp4",
-        frame_interval=5
-    )

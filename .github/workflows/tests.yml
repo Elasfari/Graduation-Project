@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Only what the unit tests import: the vision/speech stack (torch, YOLO, Whisper, DeepFace) is skipped.
+      - run: >
+          pip install pytest python-dotenv requests fastapi==0.115.14 pydantic==2.11.4
+          langchain-core==0.3.66 langchain-openai==0.3.16 langchain-together==0.3.0
+          pinecone==7.3.0 pymupdf==1.26.1
+      - run: python -m pytest candidate_agent cv_agent Test_Cheating_Detection -q
+      - run: python -m pytest test_apis.py -q
+        working-directory: chatbot_agent

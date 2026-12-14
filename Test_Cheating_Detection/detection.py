@@ -1,16 +1,10 @@
-from Test_Cheating_Detection.frame_analysis import process_directory
 import os
 
-# Extracted video frames live next to this file, so it works from any working directory
-FRAMES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frames")
+def process_candidate_exam(candidate_name, frames_folder):
+    # Imported here so the pure analysis below can be tested without loading YOLO.
+    from Test_Cheating_Detection.frame_analysis import process_directory
 
-# New function to process a specific candidate's content
-def process_candidate_exam(candidate_name):
-    # Create content path based on candidate name
-    content_path = os.path.join(FRAMES_DIR, candidate_name)
-    print(f"Processing content for candidate: {candidate_name} at {content_path}")
-    # Process the directory
-    result = process_directory(content_path)
+    result = process_directory(frames_folder)
     
     # Analyze the results
     analysis = analyze_results(result)
@@ -64,60 +58,9 @@ def analyze_results(results):
             })
         previous_count = current_count
     
-    # Summary
-    print(f"Results analysis:")
-    print(f"Total frames processed: {len(results)}")
-    
-    # Phone usage summary
-    print(f"\nPhone detection summary:")
-    if phone_usage_frames:
-        print(f"Phone detected in {len(phone_usage_frames)} frames:")
-        for frame in phone_usage_frames:
-            print(f"  - {frame}")
-    else:
-        print("No phone usage detected in any frames.")
-    
-    # People count changes summary
-    print(f"\nPeople count changes summary:")
-    if people_count_changes:
-        print(f"People count changed {len(people_count_changes)} times:")
-        for change in people_count_changes:
-            print(f"  - In {change['frame']}: {change['previous_count']} → {change['current_count']}")
-    else:
-        print("No changes in people count detected.")
-    
-    print(f"\nUnique people counts observed: {sorted(list(unique_people_counts))}")
-    
     return {
         "phone_usage_frames": phone_usage_frames,
         "multiple_people_frames": multiple_people_frames,  # Updated name
         "people_count_changes": people_count_changes,
         "unique_people_counts": sorted(list(unique_people_counts))
     }
-
-# Example usage
-if __name__ == "__main__":
-    # Process a specific candidate
-    candidate_result = process_candidate_exam("karim")
-    
-    # Option 1: Print as formatted text
-    print(f"Candidate: {candidate_result['Candidate']}")
-    print(f"Phone usage detected: {candidate_result['Phone usage detected']} frames")
-    if candidate_result['Phone usage detected'] > 0:
-        print("Frames with phone detection:")
-        for frame in candidate_result['Frames with phone detection']:
-            print(f"  - {frame}")
-    
-    print(f"Multiple people detected: {candidate_result['People detected (more than 1)']} frames")
-    if candidate_result['People detected (more than 1)'] > 0:
-        print("Frames with multiple people detection:")
-        for frame in candidate_result['Frames with multiple people detection']:
-            print(f"  - {frame}")
-    
-    print(f"People count changes detected: {candidate_result['People count changes detected']} times")
-    print(f"Total frames processed: {candidate_result['Total frames processed']}")
-    
-    # Option 2: Return as JSON
-    import json
-    print("\n==== JSON Output ====")
-    print(json.dumps(candidate_result, indent=2))

@@ -19,7 +19,7 @@ class CandidateData(BaseModel):
     technical_depth_score: float = Field(..., ge=0, le=1, description="Interview technical depth score (0-1)")
 
 @router.post("/evaluate_candidate/")
-async def evaluate_candidate(candidate_data: CandidateData):
+def evaluate_candidate(candidate_data: CandidateData):
     """
     Enhanced endpoint to evaluate a candidate's profile with comprehensive analysis.
     

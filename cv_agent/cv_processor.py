@@ -8,7 +8,7 @@ load_dotenv()
 
 # === Pinecone Setup ===
 pc = Pinecone(api_key=os.getenv("PINECONE_API_KEY"))
-index = pc.Index(host="https://q-and-a-ca6oioo.svc.aped-4627-b74a.pinecone.io")
+index = pc.Index(host=os.getenv("PINECONE_HOST", "https://q-and-a-ca6oioo.svc.aped-4627-b74a.pinecone.io"))
 namespace = "resumes"
 
 # === Extract text from PDF ===

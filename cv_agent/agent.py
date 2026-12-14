@@ -1,28 +1,14 @@
-from langchain_core.output_parsers import JsonOutputParser
 import os
+from typing import List, Optional
+
+from langchain_core.messages import HumanMessage
+from langchain_core.output_parsers import JsonOutputParser
 from langchain_openai import ChatOpenAI
-from langchain.schema import HumanMessage
-from pinecone import Pinecone
-from typing import Optional, List
-import json
-import openai
-from dotenv import load_dotenv
 
-# Load environment variables
-load_dotenv()
+from cv_agent.cv_processor import index, namespace
 
-# === Setup ===
-openai.api_key = os.getenv("OPENAI_API_KEY")
-openai_api_key = os.getenv("OPENAI_API_KEY")
-pinecone_api_key = os.getenv("PINECONE_API_KEY")
-
-# Initialize Pinecone client and index
-pc = Pinecone(api_key=pinecone_api_key)
-index = pc.Index(host="https://q-and-a-ca6oioo.svc.aped-4627-b74a.pinecone.io")
-namespace = "resumes"
-
-# Initialize OpenAI model via LangChain
-llm = ChatOpenAI(model_name="gpt-4.1-mini", temperature=0.2, api_key=openai_api_key)
+llm = ChatOpenAI(model_name="gpt-4.1-mini", temperature=0.2, api_key=os.getenv("OPENAI_API_KEY"))
+parser = JsonOutputParser()  # tolerates ```json fences in LLM replies
 
 # === Step 1: Retrieve top-K resumes ===
 def search_resumes(job_description: str, top_k: int = 3, filters: Optional[dict] = None) -> List[dict]:
@@ -40,17 +26,15 @@ def search_resumes(job_description: str, top_k: int = 3, filters: Optional[dict]
     resumes = []
     seen = set()
     for hit in results["result"]["hits"]:
-        print(hit)
-        score = hit["_score"]
         row = hit["fields"]
-        id= hit["_id"]
-        if row["file_content"] not in seen:
-            seen.add(row["file_content"])
+        content = row.get("file_content", "")
+        if content not in seen:
+            seen.add(content)
             resumes.append({
-                "ID": id,
+                "ID": hit["_id"],
                 "filename": row.get("filename", "Unnamed"),
-                "content": row.get("file_content", ""),
-                "score": score
+                "content": content,
+                "score": hit["_score"]
             })
 
     return resumes
@@ -95,16 +79,21 @@ def choose_best_candiate(job_description: str, top_k: int = 3) -> dict:
     if not top_resumes:
         return {"error": "No resumes found matching the job description."}
 
-    summary = generate_summary(job_description, top_resumes)
-    parsed_output = JsonOutputParser().parse(summary)  # tolerates ```json fences in the LLM reply
-    target_id = parsed_output.get("best_candidate_id")
+    parsed_output = parser.parse(generate_summary(job_description, top_resumes))
+    return pick_candidate(parsed_output, top_resumes)
+
+
+def pick_candidate(parsed_output: dict, top_resumes: List[dict]) -> dict:
+    """Match the LLM's pick to a retrieved resume; never trust an ID it made up."""
+    target_id = str(parsed_output.get("best_candidate_id", ""))
     result = next((item for item in top_resumes if item["ID"] == target_id), None)
-    confidence_score = result["score"] if result else 0.0
+    if result is None:
+        return {"error": f"The model picked an unknown candidate ID: {target_id!r}."}
     return {
         "best_candidate_id": target_id,
-        "best_candidate_name": parsed_output.get("best_candidate_name", result["filename"]),
+        "best_candidate_name": parsed_output.get("best_candidate_name") or result["filename"],
         "reason": parsed_output.get("reason", ""),
-        "confidence_score": confidence_score,
+        "confidence_score": result["score"],  # Pinecone similarity of this resume to the job
         "email": parsed_output.get("email", "Unknown")
     }
 
@@ -125,18 +114,9 @@ def generate_job_detailss(job_title: str, department: str, employment_type: str,
 f"Be as detailed as possible, including specific skills, qualifications, and any other relevant information."
     )
 
-    response = openai.chat.completions.create(
-        model="gpt-4.1-mini",  # or "gpt-3.5-turbo"
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.7,
-        
-    )
-
-    # Parse and return the JSON from the response
-    import json
-    content = response.choices[0].message.content.strip()
+    content = llm.invoke([HumanMessage(content=prompt)]).content
     try:
-        return json.loads(content)
-    except json.JSONDecodeError:
+        return parser.parse(content)
+    except Exception:
         raise ValueError("LLM did not return valid JSON. Raw output:\n" + content)
 

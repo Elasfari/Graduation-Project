@@ -1,20 +1,17 @@
-from interview_agent.technical_depth_analysis import run_exam_pipeline
+import logging
+import os
+from openai import OpenAI
 from interview_agent.speech_to_text import transcribe_mp3
 from interview_agent.emotion import analyze_emotional_state
 from interview_agent.pixtral import analyze_with_pixtral_model
-from interview_agent.sentiment_analysis import format_analysis_report
-from interview_agent.sentiment_analysis import analyze_interview_advanced
-from datetime import datetime
-import os
-import requests
-from openai import OpenAI
+from interview_agent.sentiment_analysis import format_analysis_report, analyze_interview_advanced
 
-
+logger = logging.getLogger(__name__)
 
 
 def beautify_analysis_with_llm(raw_sentiment: str, raw_pixtral: str) -> str:
     """
-    Uses OpenAI GPT-4 to clean and structure sentiment and pixtral analysis results.
+    Uses OpenAI to clean and structure sentiment and pixtral analysis results.
     Returns a polished, professional unified report string.
     """
     client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
@@ -38,7 +35,7 @@ You are a professional technical writer. Your task is to take a raw interview an
 """
 
     response = client.chat.completions.create(
-        model="gpt-4-turbo",
+        model="gpt-4.1-mini",
         messages=[
             {"role": "system", "content": "You are a professional report formatter."},
             {"role": "user", "content": prompt}
@@ -49,40 +46,27 @@ You are a professional technical writer. Your task is to take a raw interview an
     return response.choices[0].message.content.strip()
 
 
-
-def analyze_video_workflow(video_path: str) -> dict:
+def analyze_video_workflow(video_path: str, output_dir: str) -> str:
     """
-    Wrapper function to perform a complete analysis on a video.
-    
+    Perform a complete analysis on a video.
+
     Workflow:
     1. Transcribe video audio using transcribe_mp3.
     2. Analyze sentiment from the transcribed text.
     3. Analyze emotional state from the video.
-    
-    Returns:
-        dict: A dictionary containing the transcript, sentiment analysis, and emotional insights.
     """
-    # Step 1: Transcription
     transcript = transcribe_mp3(video_path)
-
     sentiment_result = analyze_interview_advanced(transcript)
-    emotional_state_result = analyze_emotional_state(video_path, 2)
+    analyze_emotional_state(video_path, 2, output_dir)
     raw_sentiment = format_analysis_report(sentiment_result)
-    raw_pixtral = analyze_with_pixtral_model("interview_agent/output")
-
-    beautified_report = beautify_analysis_with_llm(raw_sentiment, raw_pixtral)
-
-    return beautified_report
-    
-
-    # update_supabase_profile(result)
-
-    
-
-# if __name__ == "__main__":
-#     video_path = "interview_agent/Emaraty.mp4"
-#     result = analyze_video_workflow(video_path)
-
-#     print("Analysis complete. Generating PDF report...")
-#     pdf_path = generate_pdf_report(result)
-#     print(f"Professional PDF report saved to: {pdf_path}")
+    # The LLM steps only summarise and polish, so an outage returns the raw report instead of nothing.
+    try:
+        raw_pixtral = analyze_with_pixtral_model(output_dir)
+    except Exception as e:
+        logger.error(f"Pixtral summary unavailable: {e}")
+        raw_pixtral = ""
+    try:
+        return beautify_analysis_with_llm(raw_sentiment, raw_pixtral)
+    except Exception as e:
+        logger.error(f"Report polishing unavailable: {e}")
+        return f"{raw_sentiment}\n\n{raw_pixtral}".strip()

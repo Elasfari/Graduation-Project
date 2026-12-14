@@ -1,24 +1,27 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Form
-from fastapi.responses import JSONResponse
-import uuid
 import os
+import tempfile
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
+
+from cv_agent.agent import choose_best_candiate, generate_job_detailss
 from cv_agent.cv_processor import extract_text_from_pdf, index_resume_to_pinecone
-from cv_agent.agent import choose_best_candiate
-from fastapi import APIRouter
-from cv_agent.agent import generate_job_detailss
+
+# Plain `def` endpoints: FastAPI runs them in a thread pool, so slow LLM calls don't block the server.
 router = APIRouter()
 
 @router.post("/upload-resume_to_pinecone/")
-async def upload_pdf(
+def upload_pdf(
     file: UploadFile = File(...),
     id_key: str = Form(...)  # Form field required
 ):
-    if not file.filename.endswith(".pdf"):
+    if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
-    
-    temp_path = f"temp_{uuid.uuid4().hex}.pdf"  # never build file paths from user input
-    with open(temp_path, "wb") as f:
-        f.write(await file.read())
+
+    # Never build file paths from user input
+    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
+        tmp.write(file.file.read())
+        temp_path = tmp.name
 
     try:
         text = extract_text_from_pdf(temp_path)
@@ -37,7 +40,7 @@ async def upload_pdf(
 
 
 @router.post("/choose_best_resume/")
-async def choose_best_resume(request_body: dict):
+def choose_best_resume(request_body: dict):
     job_description = request_body.get("job_description")
     if not job_description:
         raise HTTPException(status_code=400, detail="Job description is required")
@@ -48,7 +51,7 @@ async def choose_best_resume(request_body: dict):
     )
 
 @router.post("/generate_job_details/")
-async def generate_job_details(request_body: dict):
+def generate_job_details(request_body: dict):
     try:
         job_title = request_body.get("job_title")
         department = request_body.get("department")
@@ -67,6 +70,3 @@ async def generate_job_details(request_body: dict):
         return JSONResponse(content=result)
     except ValueError as e:
         raise HTTPException(status_code=500, detail=str(e))
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(router, host="0.0.0.0", port=8000)

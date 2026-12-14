@@ -53,7 +53,7 @@ This type of analysis can be useful in various scenarios, such as monitoring att
 
 ## Methodology
 
-1. **Person Detection**: YOLOv8 is used to detect objects in the image, particularly focusing on identifying people and specific communication devices (like laptops, remotes, cell phones).
+1. **Person Detection**: YOLOv8 is used to detect objects in the image, particularly focusing on identifying people and phones. (Pantheon counts only `cell phone`; the upstream version also flagged laptops, remotes and TVs, which marked honest candidates.)
   
 2. **Head Orientation Estimation**:
     - MediaPipe’s Pose model is applied to detect facial landmarks, such as the nose, eyes, and ears.
