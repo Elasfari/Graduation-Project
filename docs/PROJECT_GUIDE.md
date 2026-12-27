@@ -420,7 +420,7 @@ The thesis describes the **vision**. The repo is the **working prototype**. Wher
 - Emotion recognition is noisy and can be biased across faces and cultures. Use it as a hint for a human reviewer, never as a verdict.
 - The heavy models run inside the web server. One machine handles a few users at a time.
 - The frontend's Supabase project is gone, so it needs a new project, the schema and seed data.
-- Every API key in the old `.env` has stopped working: OpenAI returns 401, Mistral needs a subscription, and Together needs a dedicated endpoint for Llama.
+- Most model providers need new access (checked 27 December 2026): the OpenAI key is rejected (401), the Mistral account has no paid plan (402), the Llama model is not available through Together (404), and the old `.env` has no ElevenLabs key. The Pinecone key still works.
 
 **Highest-value next steps**
 1. **An evaluation script:** a small labelled set of jobs, CVs and answers, with code that measures CV-pick accuracy and grading agreement. This turns the thesis numbers into something reproducible.
